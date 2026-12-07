@@ -33,8 +33,8 @@ const COPY = {
     paletteLabel: 'Color Spectrum',
     speedLabel: 'Rotation Speed',
     turbulenceLabel: 'Particle Dispersion',
-    pulseBtn: 'Shockwave Pulse',
-    resetBtn: 'Reset Camera',
+    pulseBtn: 'Pulse',
+    resetBtn: 'Reset',
     controlsBtn: 'Controls',
     fpsLabel: 'GPU Render: 60 FPS'
   },
@@ -59,7 +59,7 @@ const COPY = {
     speedLabel: 'Скорость вращения',
     turbulenceLabel: 'Рассеивание частиц',
     pulseBtn: 'Импульс',
-    resetBtn: 'Сброс камеры',
+    resetBtn: 'Сброс',
     controlsBtn: 'Настройки',
     fpsLabel: 'Рендер GPU: 60 FPS'
   }
@@ -103,7 +103,7 @@ function buildGeometry(shapeId) {
 }
 
 function getDefaultZoom() {
-  return window.innerWidth < 640 ? 6.8 : 5.2;
+  return window.innerWidth < 640 ? 7.4 : 5.2;
 }
 
 export default function App() {
@@ -152,8 +152,13 @@ export default function App() {
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    container.appendChild(renderer.domElement);
+    renderer.setSize(container.clientWidth, container.clientHeight, false);
+
+    const domEl = renderer.domElement;
+    domEl.style.display = 'block';
+    domEl.style.width = '100%';
+    domEl.style.height = '100%';
+    container.appendChild(domEl);
 
     const ambientLight = new THREE.AmbientLight('#ffffff', 0.65);
     scene.add(ambientLight);
@@ -280,7 +285,6 @@ export default function App() {
       targetZoom = Math.min(9.5, Math.max(3.2, targetZoom + e.deltaY * 0.003));
     };
 
-    const domEl = renderer.domElement;
     domEl.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
@@ -288,19 +292,21 @@ export default function App() {
 
     const onResize = () => {
       if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setSize(w, h, false);
       targetZoom = getDefaultZoom();
     };
     window.addEventListener('resize', onResize);
 
     let frameId;
-    const clock = new THREE.Clock();
+    const startTime = performance.now();
 
     const animate = () => {
       frameId = requestAnimationFrame(animate);
-      const elapsed = clock.getElapsedTime();
+      const elapsed = (performance.now() - startTime) * 0.001;
       const { speed: curSpeed, dispersion: curDisp, pulseEnergy, resetTrigger } =
         paramsRef.current;
 
@@ -417,29 +423,33 @@ export default function App() {
   };
 
   return (
-    <div className="relative w-screen h-screen bg-[#06070b] text-stone-100 overflow-hidden select-none">
+    <div className="fixed inset-0 w-full h-full bg-[#06070b] text-stone-100 overflow-hidden select-none">
       {/* Full-Screen WebGL Canvas */}
-      <div ref={mountRef} className="absolute inset-0 cursor-grab active:cursor-grabbing touch-none" />
+      <div
+        ref={mountRef}
+        className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing touch-none"
+      />
 
-      {/* Top Glass Header (компактный на мобильном) */}
+      {/* Top Glass Header */}
       <motion.header
-        initial={{ opacity: 0, y: -16 }}
+        initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="relative z-10 pointer-events-none flex items-start justify-between gap-3 p-3.5 sm:p-7"
+        transition={{ duration: 0.45 }}
+        className="relative z-10 pointer-events-none flex items-start justify-between gap-2 p-3 sm:p-7 w-full"
       >
-        <div className="pointer-events-auto rounded-2xl border border-white/10 bg-[#0b0d14]/75 backdrop-blur-xl px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-2xl">
-          <div className="flex items-center gap-2 text-[11px] sm:text-xs font-semibold text-emerald-400">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            <span>{t.badge}</span>
+        <div className="pointer-events-auto min-w-0 rounded-2xl border border-white/10 bg-[#0b0d14]/75 backdrop-blur-xl px-3 py-2 sm:px-4 sm:py-3 shadow-2xl">
+          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-emerald-400">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
+            <span className="sm:hidden">Three.js · WebGL</span>
+            <span className="hidden sm:inline">{t.badge}</span>
           </div>
-          <h1 className="mt-0.5 text-lg sm:text-2xl font-black tracking-tight text-white">
+          <h1 className="mt-0.5 text-base sm:text-2xl font-black tracking-tight text-white">
             {t.title}
           </h1>
           <p className="hidden sm:block text-xs text-stone-400 mt-0.5">{t.subtitle}</p>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div className="pointer-events-auto shrink-0 flex items-center gap-2">
           <div className="hidden md:flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#0b0d14]/75 backdrop-blur-xl px-3 py-2 text-[11px] font-mono text-emerald-400">
             <span>●</span>
             <span>{t.fpsLabel}</span>
@@ -465,14 +475,14 @@ export default function App() {
       </motion.header>
 
       {/* Bottom Hint Pill (Desktop) */}
-      <div className="pointer-events-none absolute bottom-5 left-5 z-10 hidden lg:flex items-center gap-2 rounded-xl border border-white/10 bg-[#0b0d14]/70 backdrop-blur-xl px-3.5 py-2 text-xs text-stone-400">
+      <div className="pointer-events-none fixed bottom-5 left-5 z-10 hidden lg:flex items-center gap-2 rounded-xl border border-white/10 bg-[#0b0d14]/70 backdrop-blur-xl px-3.5 py-2 text-xs text-stone-400">
         <MousePointerClick size={14} className="text-emerald-400" />
         <span>{t.dragHint}</span>
       </div>
 
-      {/* Mobile Compact Action Bar (виден только на телефоне, когда панель закрыта) */}
+      {/* Mobile Bottom Action Bar */}
       {!mobilePanelOpen && (
-        <div className="sm:hidden absolute bottom-5 left-4 right-4 z-10 flex items-center justify-between gap-2">
+        <div className="sm:hidden fixed bottom-4 left-3 right-3 z-30 flex items-center gap-2">
           <button
             type="button"
             onClick={handleShockwave}
@@ -485,7 +495,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setMobilePanelOpen(true)}
-            className="flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-[#0b0d14]/85 backdrop-blur-xl text-white py-3 px-4 text-xs font-bold shadow-xl"
+            className="flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-[#0b0d14]/90 backdrop-blur-xl text-white py-3 px-4 text-xs font-bold shadow-xl"
           >
             <Sliders size={14} className="text-emerald-400" />
             <span>{t.controlsBtn}</span>
@@ -493,16 +503,15 @@ export default function App() {
         </div>
       )}
 
-      {/* Control HUD (на ПК открыт всегда, на телефоне открывается по кнопке) */}
+      {/* Control HUD */}
       <motion.aside
-        initial={{ opacity: 0, x: 24 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.45 }}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
         className={`${
           mobilePanelOpen ? 'block' : 'hidden'
-        } sm:block absolute bottom-4 right-4 left-4 sm:left-auto sm:top-24 sm:bottom-auto sm:w-80 max-h-[68vh] sm:max-h-none overflow-y-auto z-20 rounded-3xl border border-white/10 bg-[#0b0d14]/90 backdrop-blur-xl p-5 shadow-2xl space-y-4`}
+        } sm:block fixed bottom-3 left-3 right-3 sm:left-auto sm:right-6 sm:top-24 sm:bottom-auto sm:w-80 max-h-[70vh] sm:max-h-[calc(100vh-7rem)] overflow-y-auto z-40 rounded-3xl border border-white/10 bg-[#0b0d14]/92 backdrop-blur-xl p-4 sm:p-5 shadow-2xl space-y-4`}
       >
-        {/* Mobile Drawer Close Header */}
         <div className="flex sm:hidden items-center justify-between pb-2 border-b border-white/10">
           <span className="text-xs font-bold text-white">{t.controlsBtn}</span>
           <button
