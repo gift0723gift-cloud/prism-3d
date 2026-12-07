@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import { motion } from 'motion/react';
 import {
   Box,
-  Sparkles,
   Sliders,
   RotateCcw,
   Layers,
   Palette,
   Zap,
-  MousePointerClick
+  MousePointerClick,
+  X
 } from 'lucide-react';
 
 const COPY = {
@@ -35,6 +35,7 @@ const COPY = {
     turbulenceLabel: 'Particle Dispersion',
     pulseBtn: 'Shockwave Pulse',
     resetBtn: 'Reset Camera',
+    controlsBtn: 'Controls',
     fpsLabel: 'GPU Render: 60 FPS'
   },
   ru: {
@@ -57,8 +58,9 @@ const COPY = {
     paletteLabel: 'Цветовая схема',
     speedLabel: 'Скорость вращения',
     turbulenceLabel: 'Рассеивание частиц',
-    pulseBtn: 'Импульс частиц',
+    pulseBtn: 'Импульс',
     resetBtn: 'Сброс камеры',
+    controlsBtn: 'Настройки',
     fpsLabel: 'Рендер GPU: 60 FPS'
   }
 };
@@ -100,13 +102,18 @@ function buildGeometry(shapeId) {
   return new THREE.TorusKnotGeometry(1.1, 0.35, 140, 20);
 }
 
+function getDefaultZoom() {
+  return window.innerWidth < 640 ? 6.8 : 5.2;
+}
+
 export default function App() {
-  const [lang, setLang] = useState('en');
+  const [lang, setLang] = useState('ru');
   const [shape, setShape] = useState('torus');
   const [surfaceMode, setSurfaceMode] = useState('hybrid');
   const [paletteId, setPaletteId] = useState('emerald');
   const [speed, setSpeed] = useState(1.0);
   const [dispersion, setDispersion] = useState(0.35);
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
 
   const mountRef = useRef(null);
   const coreMeshRef = useRef(null);
@@ -128,10 +135,11 @@ export default function App() {
     paramsRef.current.dispersion = dispersion;
   }, [speed, dispersion]);
 
-  // Initialize Three.js WebGL Scene
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
+
+    const initialZoom = getDefaultZoom();
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(
@@ -140,14 +148,13 @@ export default function App() {
       0.1,
       100
     );
-    camera.position.z = 5.2;
+    camera.position.z = initialZoom;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     container.appendChild(renderer.domElement);
 
-    // Lighting
     const ambientLight = new THREE.AmbientLight('#ffffff', 0.65);
     scene.add(ambientLight);
 
@@ -159,7 +166,6 @@ export default function App() {
     rimLight.position.set(-4, -3, 3);
     scene.add(rimLight);
 
-    // Core Group
     const coreGroup = new THREE.Group();
     scene.add(coreGroup);
 
@@ -191,7 +197,6 @@ export default function App() {
     coreMeshRef.current = coreMesh;
     wireMeshRef.current = wireMesh;
 
-    // 2,200 GPU Particles
     const particleCount = 2200;
     const positions = new Float32Array(particleCount * 3);
     const basePositions = new Float32Array(particleCount * 3);
@@ -237,13 +242,12 @@ export default function App() {
       particleMat
     };
 
-    // Interactive Orbit Drag, Zoom & Cursor Parallax
     let isDragging = false;
     let prevX = 0;
     let prevY = 0;
     let targetRotX = 0.25;
     let targetRotY = 0.4;
-    let targetZoom = 5.2;
+    let targetZoom = initialZoom;
     let mouseX = 0;
     let mouseY = 0;
 
@@ -273,7 +277,7 @@ export default function App() {
 
     const onWheel = (e) => {
       e.preventDefault();
-      targetZoom = Math.min(8.2, Math.max(3.2, targetZoom + e.deltaY * 0.003));
+      targetZoom = Math.min(9.5, Math.max(3.2, targetZoom + e.deltaY * 0.003));
     };
 
     const domEl = renderer.domElement;
@@ -287,10 +291,10 @@ export default function App() {
       camera.aspect = container.clientWidth / container.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(container.clientWidth, container.clientHeight);
+      targetZoom = getDefaultZoom();
     };
     window.addEventListener('resize', onResize);
 
-    // Animation Loop
     let frameId;
     const clock = new THREE.Clock();
 
@@ -303,7 +307,7 @@ export default function App() {
       if (resetTrigger) {
         targetRotX = 0.25;
         targetRotY = 0.4;
-        targetZoom = 5.2;
+        targetZoom = getDefaultZoom();
         paramsRef.current.resetTrigger = false;
       }
 
@@ -311,7 +315,6 @@ export default function App() {
         paramsRef.current.pulseEnergy *= 0.93;
       }
 
-      // Auto rotation + smooth pointer easing
       targetRotY += 0.0035 * curSpeed;
       coreGroup.rotation.y += (targetRotY + mouseX * 0.25 - coreGroup.rotation.y) * 0.07;
       coreGroup.rotation.x += (targetRotX + mouseY * 0.2 - coreGroup.rotation.x) * 0.07;
@@ -321,7 +324,6 @@ export default function App() {
 
       camera.position.z += (targetZoom - camera.position.z) * 0.08;
 
-      // Update Particle Field
       const posAttr = particleGeo.attributes.position;
       for (let i = 0; i < particleCount; i++) {
         const idx = i * 3;
@@ -368,7 +370,6 @@ export default function App() {
     };
   }, []);
 
-  // Update Geometry on Shape Switch
   useEffect(() => {
     if (!coreMeshRef.current || !wireMeshRef.current) return;
     const newGeo = buildGeometry(shape);
@@ -377,7 +378,6 @@ export default function App() {
     wireMeshRef.current.geometry = newGeo;
   }, [shape]);
 
-  // Update Surface Mode
   useEffect(() => {
     if (!coreMeshRef.current || !wireMeshRef.current || !sceneObjectsRef.current) return;
     const { solidMat, wireMat } = sceneObjectsRef.current;
@@ -398,7 +398,6 @@ export default function App() {
     }
   }, [surfaceMode]);
 
-  // Update Color Palette
   useEffect(() => {
     if (!sceneObjectsRef.current) return;
     const { keyLight, rimLight, solidMat, wireMat, particleMat } = sceneObjectsRef.current;
@@ -420,24 +419,24 @@ export default function App() {
   return (
     <div className="relative w-screen h-screen bg-[#06070b] text-stone-100 overflow-hidden select-none">
       {/* Full-Screen WebGL Canvas */}
-      <div ref={mountRef} className="absolute inset-0 cursor-grab active:cursor-grabbing" />
+      <div ref={mountRef} className="absolute inset-0 cursor-grab active:cursor-grabbing touch-none" />
 
-      {/* Top Glass Header */}
+      {/* Top Glass Header (компактный на мобильном) */}
       <motion.header
         initial={{ opacity: 0, y: -16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="relative z-10 pointer-events-none flex flex-wrap items-start justify-between gap-4 p-5 sm:p-7"
+        className="relative z-10 pointer-events-none flex items-start justify-between gap-3 p-3.5 sm:p-7"
       >
-        <div className="pointer-events-auto rounded-2xl border border-white/10 bg-[#0b0d14]/75 backdrop-blur-xl px-4 py-3 shadow-2xl">
-          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400">
-            <Sparkles size={14} />
+        <div className="pointer-events-auto rounded-2xl border border-white/10 bg-[#0b0d14]/75 backdrop-blur-xl px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-2xl">
+          <div className="flex items-center gap-2 text-[11px] sm:text-xs font-semibold text-emerald-400">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
             <span>{t.badge}</span>
           </div>
-          <h1 className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-white">
+          <h1 className="mt-0.5 text-lg sm:text-2xl font-black tracking-tight text-white">
             {t.title}
           </h1>
-          <p className="text-xs text-stone-400 mt-0.5">{t.subtitle}</p>
+          <p className="hidden sm:block text-xs text-stone-400 mt-0.5">{t.subtitle}</p>
         </div>
 
         <div className="pointer-events-auto flex items-center gap-2">
@@ -446,7 +445,6 @@ export default function App() {
             <span>{t.fpsLabel}</span>
           </div>
 
-          {/* EN / RU Toggle */}
           <div className="flex items-center rounded-xl border border-white/10 bg-[#0b0d14]/85 backdrop-blur-xl p-1 text-xs font-bold shadow-xl">
             {['en', 'ru'].map((code) => (
               <button
@@ -466,19 +464,57 @@ export default function App() {
         </div>
       </motion.header>
 
-      {/* Bottom Hint Pill */}
+      {/* Bottom Hint Pill (Desktop) */}
       <div className="pointer-events-none absolute bottom-5 left-5 z-10 hidden lg:flex items-center gap-2 rounded-xl border border-white/10 bg-[#0b0d14]/70 backdrop-blur-xl px-3.5 py-2 text-xs text-stone-400">
         <MousePointerClick size={14} className="text-emerald-400" />
         <span>{t.dragHint}</span>
       </div>
 
-      {/* Right Floating Control HUD */}
+      {/* Mobile Compact Action Bar (виден только на телефоне, когда панель закрыта) */}
+      {!mobilePanelOpen && (
+        <div className="sm:hidden absolute bottom-5 left-4 right-4 z-10 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={handleShockwave}
+            className="flex-1 flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-400 active:scale-95 text-slate-950 py-3 px-4 text-xs font-black transition shadow-lg shadow-emerald-500/20"
+          >
+            <Zap size={14} className="fill-slate-950" />
+            <span>{t.pulseBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobilePanelOpen(true)}
+            className="flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-[#0b0d14]/85 backdrop-blur-xl text-white py-3 px-4 text-xs font-bold shadow-xl"
+          >
+            <Sliders size={14} className="text-emerald-400" />
+            <span>{t.controlsBtn}</span>
+          </button>
+        </div>
+      )}
+
+      {/* Control HUD (на ПК открыт всегда, на телефоне открывается по кнопке) */}
       <motion.aside
         initial={{ opacity: 0, x: 24 }}
         animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.55, delay: 0.1 }}
-        className="absolute bottom-4 right-4 left-4 sm:left-auto sm:top-24 sm:bottom-auto sm:w-80 z-10 rounded-3xl border border-white/10 bg-[#0b0d14]/80 backdrop-blur-xl p-5 shadow-2xl space-y-4"
+        transition={{ duration: 0.45 }}
+        className={`${
+          mobilePanelOpen ? 'block' : 'hidden'
+        } sm:block absolute bottom-4 right-4 left-4 sm:left-auto sm:top-24 sm:bottom-auto sm:w-80 max-h-[68vh] sm:max-h-none overflow-y-auto z-20 rounded-3xl border border-white/10 bg-[#0b0d14]/90 backdrop-blur-xl p-5 shadow-2xl space-y-4`}
       >
+        {/* Mobile Drawer Close Header */}
+        <div className="flex sm:hidden items-center justify-between pb-2 border-b border-white/10">
+          <span className="text-xs font-bold text-white">{t.controlsBtn}</span>
+          <button
+            type="button"
+            onClick={() => setMobilePanelOpen(false)}
+            className="h-7 w-7 rounded-lg bg-white/10 flex items-center justify-center text-stone-300"
+            aria-label="Close"
+          >
+            <X size={15} />
+          </button>
+        </div>
+
         {/* Geometry Selector */}
         <div className="space-y-2">
           <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-400">
